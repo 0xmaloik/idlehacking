@@ -1,0 +1,490 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+
+    <title>Idle Hacking Damage Calculator</title>
+    <meta
+      name="description"
+      content="Front-end-only calculator for monster damage reduction and your final damage based on Idle Hacking stats."
+    />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap"
+      rel="stylesheet"
+    />
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              display: ["Rajdhani", "ui-sans-serif", "system-ui"],
+              mono: ["Share Tech Mono", "ui-monospace", "SFMono-Regular"],
+            },
+            colors: {
+              ink: {
+                950: "#071016",
+                900: "#0a1721",
+                850: "#0c1c28",
+                800: "#0e2231",
+                700: "#123049",
+              },
+              neon: {
+                50: "#e6fffb",
+                200: "#93fff0",
+                400: "#2cfbe1",
+                500: "#00e5c8",
+                600: "#00b7a0",
+              },
+            },
+            boxShadow: {
+              panel: "0 18px 50px rgba(0,0,0,.55)",
+              glow: "0 0 0 1px rgba(0,229,200,.20), 0 0 24px rgba(0,229,200,.10)",
+            },
+            keyframes: {
+              rise: {
+                "0%": { opacity: 0, transform: "translateY(8px)" },
+                "100%": { opacity: 1, transform: "translateY(0)" },
+              },
+              scan: {
+                "0%": { transform: "translateY(-40%)", opacity: 0 },
+                "15%": { opacity: 0.5 },
+                "100%": { transform: "translateY(140%)", opacity: 0 },
+              },
+            },
+            animation: {
+              rise: "rise 500ms ease-out both",
+              scan: "scan 2400ms linear infinite",
+            },
+          },
+        },
+      };
+    </script>
+
+    <style>
+      :root {
+        --grid: rgba(255, 255, 255, 0.035);
+        --line: rgba(0, 229, 200, 0.18);
+      }
+
+      body {
+        background:
+          radial-gradient(1200px 600px at 18% 5%, rgba(0, 229, 200, 0.14), transparent 60%),
+          radial-gradient(900px 500px at 85% 18%, rgba(59, 130, 246, 0.16), transparent 60%),
+          linear-gradient(180deg, #061018 0%, #050b10 45%, #03070a 100%);
+      }
+
+      .grid-bg {
+        background-image:
+          linear-gradient(to right, var(--grid) 1px, transparent 1px),
+          linear-gradient(to bottom, var(--grid) 1px, transparent 1px);
+        background-size: 40px 40px;
+        mask-image: radial-gradient(ellipse at 30% 0%, rgba(0, 0, 0, 1), rgba(0, 0, 0, 0) 62%);
+      }
+
+      .glass {
+        background: linear-gradient(180deg, rgba(14, 34, 49, 0.78), rgba(7, 16, 22, 0.64));
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        backdrop-filter: blur(10px);
+      }
+
+      .field {
+        background: rgba(7, 16, 22, 0.7);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+      }
+      .field:focus {
+        outline: none;
+        border-color: rgba(0, 229, 200, 0.35);
+        box-shadow: 0 0 0 3px rgba(0, 229, 200, 0.12);
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .motion-safe\\:animate-scan {
+          animation: none !important;
+        }
+      }
+    </style>
+  </head>
+
+  <body class="text-slate-100 antialiased">
+    <div class="pointer-events-none fixed inset-0 grid-bg"></div>
+    <div class="pointer-events-none fixed inset-0">
+      <div
+        class="absolute left-[-10%] top-[-25%] h-[520px] w-[520px] rounded-full bg-neon-500/10 blur-3xl"
+      ></div>
+      <div
+        class="absolute right-[-12%] top-[10%] h-[560px] w-[560px] rounded-full bg-blue-500/10 blur-3xl"
+      ></div>
+    </div>
+
+    <main class="relative mx-auto max-w-6xl px-4 pb-16 pt-10 md:px-8">
+      <div class="hidden text-emerald-300 text-rose-300 ring-1 ring-neon-500/50 shadow-glow opacity-60 cursor-not-allowed text-white"></div>
+
+      <nav class="mb-6 flex flex-wrap items-center justify-between gap-3 animate-rise">
+        <div class="font-display text-sm tracking-[0.24em] text-neon-200/80">IDLE HACKING / TOOLS</div>
+        <div class="flex items-center gap-2">
+          <a
+            href="./index.html"
+            class="glass rounded-md px-3 py-2 font-display text-sm font-semibold tracking-wide text-slate-200/90 shadow-panel transition hover:text-white"
+          >
+            Combat Log
+          </a>
+          <a
+            href="./damage.html"
+            class="glass rounded-md px-3 py-2 font-display text-sm font-semibold tracking-wide text-white shadow-panel"
+            aria-current="page"
+          >
+            Damage
+          </a>
+        </div>
+      </nav>
+
+      <header class="mb-8 animate-rise">
+        <div class="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+          <div>
+            <div class="font-display text-sm tracking-[0.24em] text-neon-200/80">DAMAGE</div>
+            <h1 class="font-display text-3xl font-bold tracking-wide md:text-4xl">
+              Damage Reduction + Final Damage
+            </h1>
+            <p class="mt-2 max-w-2xl text-sm text-slate-300">
+              Paste the values from your last loss + profile. The calculator shows what matters in play: monster damage
+              reduction and your final damage multiplier.
+            </p>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button
+              id="copyLink"
+              type="button"
+              class="glass inline-flex items-center gap-2 rounded-md px-4 py-2 font-display text-sm font-semibold tracking-wide shadow-panel transition hover:shadow-glow"
+            >
+              Copy Share Link
+            </button>
+            <button
+              id="reset"
+              type="button"
+              class="glass inline-flex items-center gap-2 rounded-md px-4 py-2 font-display text-sm font-semibold tracking-wide text-slate-200/90 shadow-panel transition hover:text-white"
+            >
+              Reset
+            </button>
+          </div>
+        </div>
+
+        <div class="mt-6 glass relative overflow-hidden rounded-xl p-4 shadow-panel">
+          <div class="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-neon-500/10 to-transparent"></div>
+          <div
+            class="pointer-events-none absolute left-0 top-0 h-28 w-full bg-gradient-to-b from-white/0 via-white/0 to-white/0 motion-safe:animate-scan"
+            style="background: linear-gradient(180deg, transparent 0%, rgba(0, 229, 200, 0.10) 50%, transparent 100%);"
+          ></div>
+          <div class="flex flex-wrap items-center gap-x-10 gap-y-2">
+            <div class="text-sm text-slate-300">
+              <span class="font-display font-semibold tracking-wide text-slate-200">Input formats:</span>
+              crit chance as <span class="font-mono">46.98</span> or <span class="font-mono">46.98%</span>; crit damage as
+              <span class="font-mono">x4.16</span> or <span class="font-mono">416</span>. For armor pen, pasting
+              <span class="font-mono">1670.2 (69.8%)</span> is fine.
+            </div>
+            <div id="status" class="text-sm text-slate-300"></div>
+          </div>
+        </div>
+      </header>
+
+      <section class="grid gap-6 md:grid-cols-2">
+        <form id="calc" class="glass animate-rise rounded-xl p-5 shadow-panel" novalidate>
+          <div class="flex items-center justify-between">
+            <h2 class="font-display text-xl font-bold tracking-wide">Inputs</h2>
+          </div>
+
+          <div class="mt-4 grid gap-5">
+            <div>
+              <div class="font-display text-sm font-semibold tracking-wide text-slate-200">Last loss</div>
+              <div class="mt-3 grid gap-3 sm:grid-cols-3">
+                <label class="block">
+                  <div class="flex items-baseline justify-between">
+                    <span class="font-display text-sm tracking-wide">Enemy level</span>
+                  </div>
+                  <input
+                    id="enemyLevel"
+                    data-key="enemyLevel"
+                    inputmode="decimal"
+                    autocomplete="off"
+                    class="field mt-1 w-full rounded-md px-3 py-2 font-mono text-sm"
+                    placeholder="2024"
+                  />
+                  <div id="err-enemyLevel" class="mt-1 text-xs text-rose-300"></div>
+                </label>
+
+                <label class="block">
+                  <div class="flex items-baseline justify-between">
+                    <span class="font-display text-sm tracking-wide">Player level</span>
+                  </div>
+                  <input
+                    id="playerLevel"
+                    data-key="playerLevel"
+                    inputmode="decimal"
+                    autocomplete="off"
+                    class="field mt-1 w-full rounded-md px-3 py-2 font-mono text-sm"
+                    placeholder="2024"
+                  />
+                  <div id="err-playerLevel" class="mt-1 text-xs text-rose-300"></div>
+                </label>
+
+                <label class="block sm:col-span-3">
+                  <div class="flex items-baseline justify-between">
+                    <span class="font-display text-sm tracking-wide">Enemy defense</span>
+                  </div>
+                  <input
+                    id="enemyDefense"
+                    data-key="enemyDefense"
+                    inputmode="decimal"
+                    autocomplete="off"
+                    class="field mt-1 w-full rounded-md px-3 py-2 font-mono text-sm"
+                    placeholder="2326.8"
+                  />
+                  <div id="err-enemyDefense" class="mt-1 text-xs text-rose-300"></div>
+                </label>
+              </div>
+            </div>
+
+            <div>
+              <div class="font-display text-sm font-semibold tracking-wide text-slate-200">Profile</div>
+              <div class="mt-3 grid gap-3 sm:grid-cols-3">
+                <label class="block sm:col-span-3">
+                  <div class="flex items-baseline justify-between">
+                    <span class="font-display text-sm tracking-wide">Armor penetration</span>
+                  </div>
+                  <input
+                    id="armorPen"
+                    data-key="armorPen"
+                    inputmode="decimal"
+                    autocomplete="off"
+                    class="field mt-1 w-full rounded-md px-3 py-2 font-mono text-sm"
+                    placeholder="1670.2"
+                  />
+                  <div class="mt-1 text-xs text-slate-400">You can paste the whole line; the calculator extracts the number.</div>
+                  <div id="err-armorPen" class="mt-1 text-xs text-rose-300"></div>
+                </label>
+
+                <label class="block">
+                  <div class="flex items-baseline justify-between">
+                    <span class="font-display text-sm tracking-wide">Crit chance</span>
+                  </div>
+                  <input
+                    id="critChance"
+                    data-key="critChance"
+                    inputmode="decimal"
+                    autocomplete="off"
+                    class="field mt-1 w-full rounded-md px-3 py-2 font-mono text-sm"
+                    placeholder="46.98%"
+                  />
+                  <div id="err-critChance" class="mt-1 text-xs text-rose-300"></div>
+                </label>
+
+                <label class="block sm:col-span-2">
+                  <div class="flex items-baseline justify-between">
+                    <span class="font-display text-sm tracking-wide">Crit damage</span>
+                  </div>
+                  <input
+                    id="critDamage"
+                    data-key="critDamage"
+                    inputmode="decimal"
+                    autocomplete="off"
+                    class="field mt-1 w-full rounded-md px-3 py-2 font-mono text-sm"
+                    placeholder="x4.16"
+                  />
+                  <div id="err-critDamage" class="mt-1 text-xs text-rose-300"></div>
+                </label>
+              </div>
+            </div>
+          </div>
+        </form>
+
+        <aside class="glass animate-rise rounded-xl p-5 shadow-panel">
+          <h2 class="font-display text-xl font-bold tracking-wide">Results</h2>
+
+          <div class="mt-4 grid gap-4">
+            <div class="rounded-lg border border-white/10 bg-ink-950/40 p-4">
+              <div class="flex items-baseline justify-between">
+                <div class="font-display text-sm tracking-wide text-slate-200">Monster damage reduction</div>
+                <div id="out-dr" class="font-mono text-2xl text-neon-200">--%</div>
+              </div>
+              <div class="mt-3 h-2 overflow-hidden rounded bg-white/5">
+                <div id="bar-dr" class="h-full w-0 rounded bg-gradient-to-r from-neon-500 to-blue-500"></div>
+              </div>
+              <div id="out-dr-sub" class="mt-2 text-xs text-slate-400"></div>
+            </div>
+
+            <div class="rounded-lg border border-white/10 bg-ink-950/40 p-4">
+              <div class="flex items-baseline justify-between">
+                <div class="font-display text-sm tracking-wide text-slate-200">Player final damage</div>
+                <div id="out-final" class="font-mono text-2xl text-neon-200">--</div>
+              </div>
+              <div id="out-final-sub" class="mt-2 text-xs text-slate-400"></div>
+            </div>
+
+            <details class="rounded-lg border border-white/10 bg-ink-950/40 p-4">
+              <summary class="cursor-pointer select-none font-display text-sm font-semibold tracking-wide text-slate-200">
+                Show calculation details
+              </summary>
+              <div class="mt-3 grid gap-2 text-sm">
+                <div class="flex justify-between gap-4">
+                  <div class="text-slate-300">Effective crit multiplier</div>
+                  <div id="out-h" class="font-mono text-slate-100">--</div>
+                </div>
+                <div class="flex justify-between gap-4">
+                  <div class="text-slate-300">Armor pen denominator</div>
+                  <div id="out-i" class="font-mono text-slate-100">--</div>
+                </div>
+                <div class="flex justify-between gap-4">
+                  <div class="text-slate-300">Defense denominator</div>
+                  <div id="out-j" class="font-mono text-slate-100">--</div>
+                </div>
+                <div class="flex justify-between gap-4">
+                  <div class="text-slate-300">Effective defense</div>
+                  <div id="out-k" class="font-mono text-slate-100">--</div>
+                </div>
+                <div class="flex justify-between gap-4">
+                  <div class="text-slate-300">Damage reduction</div>
+                  <div id="out-l" class="font-mono text-slate-100">--</div>
+                </div>
+                <div class="mt-2 text-xs text-slate-400">
+                  Crit damage input is interpreted as either a multiplier (<span class="font-mono">x4.16</span>) or a percent
+                  (<span class="font-mono">416</span>). Check the “Effective crit multiplier” value if something looks off.
+                </div>
+              </div>
+            </details>
+
+            <div class="rounded-lg border border-white/10 bg-ink-950/40 p-4">
+              <div class="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+                <div>
+                  <div class="font-display text-sm font-semibold tracking-wide text-slate-200">Optimize</div>
+                  <div class="mt-1 text-xs text-slate-400">
+                    Choose a budget and run a deterministic search. The simulator is allowed to increase or decrease
+                    individual stats as long as the total budget stays constant.
+                  </div>
+                </div>
+
+                <div class="flex flex-wrap items-end gap-2">
+                  <button
+                    id="opt-simulate"
+                    type="button"
+                    class="glass mt-5 inline-flex items-center gap-2 rounded-md px-4 py-2 font-display text-sm font-semibold tracking-wide shadow-panel transition hover:shadow-glow"
+                  >
+                    Simulate
+                  </button>
+                  <button
+                    id="opt-stop"
+                    type="button"
+                    class="glass mt-5 hidden rounded-md px-4 py-2 font-display text-sm font-semibold tracking-wide text-slate-200/90"
+                  >
+                    Stop
+                  </button>
+                </div>
+              </div>
+
+              <div class="mt-4 grid gap-4">
+                <div>
+                  <div class="font-display text-xs tracking-[0.16em] text-slate-300">BUDGET (REDISTRIBUTE CC / CD / AP)</div>
+                  <div class="mt-2 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      data-toggle-group="budget"
+                      data-budget="0"
+                      class="opt-btn glass rounded-md px-3 py-2 font-display text-sm font-semibold tracking-wide"
+                    >
+                      +0% (reshuffle)
+                    </button>
+                    <button
+                      type="button"
+                      data-toggle-group="budget"
+                      data-budget="5"
+                      class="opt-btn glass rounded-md px-3 py-2 font-display text-sm font-semibold tracking-wide"
+                    >
+                      +5%
+                    </button>
+                    <button
+                      type="button"
+                      data-toggle-group="budget"
+                      data-budget="10"
+                      class="opt-btn glass rounded-md px-3 py-2 font-display text-sm font-semibold tracking-wide"
+                    >
+                      +10%
+                    </button>
+                    <button
+                      type="button"
+                      data-toggle-group="budget"
+                      data-budget="20"
+                      class="opt-btn glass rounded-md px-3 py-2 font-display text-sm font-semibold tracking-wide"
+                    >
+                      +20%
+                    </button>
+                    <button
+                      type="button"
+                      data-toggle-group="budget"
+                      data-budget="50"
+                      class="opt-btn glass rounded-md px-3 py-2 font-display text-sm font-semibold tracking-wide"
+                    >
+                      +50%
+                    </button>
+                  </div>
+                  <div class="mt-2 text-xs text-slate-400">
+                    Constraint is applied on normalized “stat points” based on your current CC/CD/AP values.
+                  </div>
+                </div>
+
+                <div class="rounded-xl border border-white/10 bg-gradient-to-b from-white/5 to-transparent p-4">
+                  <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div>
+                      <div class="font-display text-xs tracking-[0.16em] text-slate-300">BASELINE FINAL DAMAGE</div>
+                      <div id="opt-baseline" class="mt-1 font-mono text-lg text-slate-200">--</div>
+                    </div>
+                    <div class="sm:text-right">
+                      <div class="font-display text-xs tracking-[0.16em] text-slate-300">SIMULATED RESULT</div>
+                      <div id="opt-best" class="mt-1 font-mono text-3xl font-semibold text-neon-200">--</div>
+                      <div id="opt-change" class="mt-1 font-mono text-sm text-slate-300">--</div>
+                    </div>
+                  </div>
+
+                  <div class="mt-4 grid gap-3 sm:grid-cols-3">
+                    <div class="rounded-lg border border-white/10 bg-ink-950/35 p-3">
+                      <div class="font-display text-[11px] tracking-[0.16em] text-slate-300">CRIT CHANCE</div>
+                      <div id="opt-stat-cc" class="mt-1 font-mono text-sm text-slate-200">--</div>
+                      <div id="opt-delta-cc" class="mt-1 font-mono text-xs text-slate-400">--</div>
+                    </div>
+                    <div class="rounded-lg border border-white/10 bg-ink-950/35 p-3">
+                      <div class="font-display text-[11px] tracking-[0.16em] text-slate-300">CRIT DAMAGE</div>
+                      <div id="opt-stat-cd" class="mt-1 font-mono text-sm text-slate-200">--</div>
+                      <div id="opt-delta-cd" class="mt-1 font-mono text-xs text-slate-400">--</div>
+                    </div>
+                    <div class="rounded-lg border border-white/10 bg-ink-950/35 p-3">
+                      <div class="font-display text-[11px] tracking-[0.16em] text-slate-300">ARMOR PEN</div>
+                      <div id="opt-stat-ap" class="mt-1 font-mono text-sm text-slate-200">--</div>
+                      <div id="opt-delta-ap" class="mt-1 font-mono text-xs text-slate-400">--</div>
+                    </div>
+                  </div>
+
+                  <div id="opt-progress" class="mt-3 text-xs text-slate-400"></div>
+                  <div id="opt-alloc" class="mt-1 text-xs text-slate-400"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </aside>
+      </section>
+
+      <footer class="mt-10 text-xs text-slate-400">
+        <div class="glass rounded-xl p-4 shadow-panel">
+          This is a front-end-only helper. No data leaves your browser; inputs are stored in localStorage so you do not
+          have to retype them.
+        </div>
+      </footer>
+    </main>
+
+    <script defer src="./app.js"></script>
+  </body>
+</html>

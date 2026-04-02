@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+
+    <title>Idle Hacking Combat Log Analyzer</title>
+    <meta
+      name="description"
+      content="Front-end-only analyzer for Idle Hacking combat log HTML: rounds, hit/miss rates, damage stats, and improvement suggestions."
+    />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap"
+      rel="stylesheet"
+    />
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              display: ["Rajdhani", "ui-sans-serif", "system-ui"],
+              mono: ["Share Tech Mono", "ui-monospace", "SFMono-Regular"],
+            },
+            colors: {
+              ink: {
+                950: "#071016",
+                900: "#0a1721",
+                850: "#0c1c28",
+                800: "#0e2231",
+                700: "#123049",
+              },
+              neon: {
+                50: "#e6fffb",
+                200: "#93fff0",
+                400: "#2cfbe1",
+                500: "#00e5c8",
+                600: "#00b7a0",
+              },
+            },
+            boxShadow: {
+              panel: "0 18px 50px rgba(0,0,0,.55)",
+              glow: "0 0 0 1px rgba(0,229,200,.20), 0 0 24px rgba(0,229,200,.10)",
+            },
+            keyframes: {
+              rise: {
+                "0%": { opacity: 0, transform: "translateY(8px)" },
+                "100%": { opacity: 1, transform: "translateY(0)" },
+              },
+              scan: {
+                "0%": { transform: "translateY(-40%)", opacity: 0 },
+                "15%": { opacity: 0.5 },
+                "100%": { transform: "translateY(140%)", opacity: 0 },
+              },
+            },
+            animation: {
+              rise: "rise 500ms ease-out both",
+              scan: "scan 2400ms linear infinite",
+            },
+          },
+        },
+      };
+    </script>
+
+    <style>
+      :root {
+        --grid: rgba(255, 255, 255, 0.035);
+      }
+
+      body {
+        background:
+          radial-gradient(1200px 600px at 18% 5%, rgba(0, 229, 200, 0.14), transparent 60%),
+          radial-gradient(900px 500px at 85% 18%, rgba(59, 130, 246, 0.16), transparent 60%),
+          linear-gradient(180deg, #061018 0%, #050b10 45%, #03070a 100%);
+      }
+
+      .grid-bg {
+        background-image:
+          linear-gradient(to right, var(--grid) 1px, transparent 1px),
+          linear-gradient(to bottom, var(--grid) 1px, transparent 1px);
+        background-size: 40px 40px;
+        mask-image: radial-gradient(ellipse at 30% 0%, rgba(0, 0, 0, 1), rgba(0, 0, 0, 0) 62%);
+      }
+
+      .glass {
+        background: linear-gradient(180deg, rgba(14, 34, 49, 0.78), rgba(7, 16, 22, 0.64));
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        backdrop-filter: blur(10px);
+      }
+
+      .field {
+        background: rgba(7, 16, 22, 0.7);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+      }
+      .field:focus {
+        outline: none;
+        border-color: rgba(0, 229, 200, 0.35);
+        box-shadow: 0 0 0 3px rgba(0, 229, 200, 0.12);
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .motion-safe\\:animate-scan {
+          animation: none !important;
+        }
+      }
+    </style>
+  </head>
+
+  <body class="text-slate-100 antialiased">
+    <div class="pointer-events-none fixed inset-0 grid-bg"></div>
+    <main class="relative mx-auto max-w-6xl px-4 pb-16 pt-10 md:px-8">
+      <nav class="mb-6 flex flex-wrap items-center justify-between gap-3 animate-rise">
+        <div class="font-display text-sm tracking-[0.24em] text-neon-200/80">IDLE HACKING / TOOLS</div>
+        <div class="flex items-center gap-2">
+          <a
+            href="./index.html"
+            class="glass rounded-md px-3 py-2 font-display text-sm font-semibold tracking-wide text-white shadow-panel"
+            aria-current="page"
+          >
+            Combat Log
+          </a>
+          <a
+            href="./damage.html"
+            class="glass rounded-md px-3 py-2 font-display text-sm font-semibold tracking-wide text-slate-200/90 shadow-panel transition hover:text-white"
+          >
+            Damage
+          </a>
+        </div>
+      </nav>
+
+      <header class="mb-8 animate-rise">
+        <div class="font-display text-sm tracking-[0.24em] text-neon-200/80">COMBAT LOG</div>
+        <h1 class="font-display text-3xl font-bold tracking-wide md:text-4xl">Combat Log Analyzer</h1>
+        <p class="mt-2 max-w-3xl text-sm text-slate-300">
+          Paste the combat log modal HTML and get round counts, hit/miss stats, damage totals, and simple suggestions.
+          Everything runs locally in your browser.
+        </p>
+      </header>
+
+      <section class="grid gap-6 lg:grid-cols-2">
+        <div class="glass min-w-0 animate-rise rounded-xl p-5 shadow-panel">
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h2 class="font-display text-xl font-bold tracking-wide">Paste Combat HTML</h2>
+              <p class="mt-1 text-xs text-slate-400">
+                Tip: paste the container that includes <span class="font-mono">combat-log-grid</span>.
+              </p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button
+                id="combat-parse"
+                type="button"
+                class="glass inline-flex items-center gap-2 rounded-md px-4 py-2 font-display text-sm font-semibold tracking-wide shadow-panel transition hover:shadow-glow"
+              >
+                Analyze
+              </button>
+              <button
+                id="combat-clear"
+                type="button"
+                class="glass inline-flex items-center gap-2 rounded-md px-4 py-2 font-display text-sm font-semibold tracking-wide text-slate-200/90 shadow-panel transition hover:text-white"
+              >
+                Clear
+              </button>
+            </div>
+          </div>
+
+          <textarea
+            id="combat-html"
+            class="field mt-4 h-64 w-full rounded-md px-3 py-2 font-mono text-xs leading-5"
+            placeholder="Paste the combat log modal HTML here..."
+            spellcheck="false"
+          ></textarea>
+
+          <div id="combat-error" class="mt-3 text-sm text-rose-300"></div>
+
+          <div class="mt-5 rounded-lg border border-white/10 bg-ink-950/40 p-4">
+            <div class="flex items-end justify-between gap-3">
+              <div>
+                <div class="font-display text-sm font-semibold tracking-wide text-slate-200">Your combat stats</div>
+                <div class="mt-1 text-xs text-slate-400">
+                  Required for exact hit/dodge calculations.
+                </div>
+              </div>
+              <div class="text-xs font-display tracking-[0.18em] text-slate-300">REQUIRED</div>
+            </div>
+
+            <div class="mt-3 grid gap-3 sm:grid-cols-2">
+              <label class="block">
+                <div class="flex items-baseline justify-between">
+                  <span class="font-display text-sm tracking-wide">Your ACC</span>
+                  <span class="font-mono text-xs text-slate-400">ACC</span>
+                </div>
+                <input
+                  id="player-acc"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  class="field mt-1 w-full rounded-md px-3 py-2 font-mono text-sm"
+                  placeholder="e.g. 11688"
+                  required
+                />
+              </label>
+              <label class="block">
+                <div class="flex items-baseline justify-between">
+                  <span class="font-display text-sm tracking-wide">Your EVA</span>
+                  <span class="font-mono text-xs text-slate-400">EVA</span>
+                </div>
+                <input
+                  id="player-eva"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  class="field mt-1 w-full rounded-md px-3 py-2 font-mono text-sm"
+                  placeholder="e.g. 8575"
+                  required
+                />
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div class="glass min-w-0 animate-rise rounded-xl p-5 shadow-panel">
+          <h2 class="font-display text-xl font-bold tracking-wide">Results</h2>
+
+          <div class="mt-4 grid gap-4">
+            <div class="rounded-xl border border-white/10 bg-gradient-to-b from-white/5 to-transparent p-4">
+              <div class="flex flex-wrap gap-3">
+                <div class="min-w-[11rem] flex-1">
+                  <div class="font-display text-xs tracking-[0.16em] text-slate-300">ROUNDS</div>
+                  <div id="out-rounds" class="mt-1 font-mono text-2xl text-neon-200">--</div>
+                </div>
+                <div class="min-w-[11rem] flex-1">
+                  <div class="font-display text-xs tracking-[0.16em] text-slate-300">YOUR HIT RATE</div>
+                  <div id="out-your-hit" class="mt-1 font-mono text-2xl text-neon-200">--</div>
+                  <div id="out-your-hit-sub" class="mt-1 text-xs text-slate-400"></div>
+                </div>
+                <div class="min-w-[11rem] flex-1">
+                  <div class="font-display text-xs tracking-[0.16em] text-slate-300">ENEMY HIT RATE</div>
+                  <div id="out-enemy-hit" class="mt-1 font-mono text-2xl text-neon-200">--</div>
+                  <div id="out-enemy-hit-sub" class="mt-1 text-xs text-slate-400"></div>
+                </div>
+              </div>
+
+              <div class="mt-4 flex flex-wrap gap-3">
+                <div class="min-w-[12rem] flex-1 rounded-lg border border-white/10 bg-ink-950/35 p-3">
+                  <div class="font-display text-[11px] tracking-[0.16em] text-slate-300">EXPECTED YOUR HIT CHANCE</div>
+                  <div id="out-exp-your-hit" class="mt-1 font-mono text-lg text-slate-200">--</div>
+                  <div id="out-exp-your-hit-sub" class="mt-1 font-mono text-xs text-slate-400">--</div>
+                </div>
+                <div class="min-w-[12rem] flex-1 rounded-lg border border-white/10 bg-ink-950/35 p-3">
+                  <div class="font-display text-[11px] tracking-[0.16em] text-slate-300">EXPECTED YOUR DODGE CHANCE</div>
+                  <div id="out-exp-your-dodge" class="mt-1 font-mono text-lg text-slate-200">--</div>
+                  <div id="out-exp-your-dodge-sub" class="mt-1 font-mono text-xs text-slate-400">--</div>
+                </div>
+                <div class="min-w-[12rem] flex-1 rounded-lg border border-white/10 bg-ink-950/35 p-3">
+                  <div class="font-display text-[11px] tracking-[0.16em] text-slate-300">EXPECTED ENEMY HIT CHANCE</div>
+                  <div id="out-exp-enemy-hit" class="mt-1 font-mono text-lg text-slate-200">--</div>
+                  <div id="out-exp-enemy-hit-sub" class="mt-1 font-mono text-xs text-slate-400">--</div>
+                </div>
+              </div>
+
+              <div class="mt-4 rounded-lg border border-white/10 bg-ink-950/35 p-3">
+                <div class="font-display text-[11px] tracking-[0.16em] text-slate-300">TARGETS</div>
+                <div id="out-target-rows" class="mt-2 grid gap-2"></div>
+                <div class="mt-2 text-xs text-slate-400">
+                  ACC targets your hit chance vs enemy EVA. EVA targets your dodge chance vs enemy ACC.
+                </div>
+              </div>
+
+              <div class="mt-4 grid gap-3 sm:grid-cols-2">
+                <div class="rounded-lg border border-white/10 bg-ink-950/35 p-3">
+                  <div class="font-display text-[11px] tracking-[0.16em] text-slate-300">DAMAGE DEALT</div>
+                  <div id="out-dmg-dealt" class="mt-1 font-mono text-lg text-slate-200">--</div>
+                  <div id="out-dmg-dealt-sub" class="mt-1 text-xs text-slate-400"></div>
+                </div>
+                <div class="rounded-lg border border-white/10 bg-ink-950/35 p-3">
+                  <div class="font-display text-[11px] tracking-[0.16em] text-slate-300">DAMAGE TAKEN</div>
+                  <div id="out-dmg-taken" class="mt-1 font-mono text-lg text-slate-200">--</div>
+                  <div id="out-dmg-taken-sub" class="mt-1 text-xs text-slate-400"></div>
+                </div>
+              </div>
+
+              <div class="mt-4 grid gap-3 sm:grid-cols-2">
+                <div class="rounded-lg border border-white/10 bg-ink-950/35 p-3">
+                  <div class="font-display text-[11px] tracking-[0.16em] text-slate-300">YOUR CRITS</div>
+                  <div id="out-your-crit" class="mt-1 font-mono text-lg text-slate-200">--</div>
+                </div>
+                <div class="rounded-lg border border-white/10 bg-ink-950/35 p-3">
+                  <div class="font-display text-[11px] tracking-[0.16em] text-slate-300">ENEMY CRITS</div>
+                  <div id="out-enemy-crit" class="mt-1 font-mono text-lg text-slate-200">--</div>
+                </div>
+              </div>
+
+              <div id="out-hp" class="mt-4 text-xs text-slate-400"></div>
+            </div>
+
+            <div class="rounded-lg border border-white/10 bg-ink-950/40 p-4">
+              <div class="font-display text-sm font-semibold tracking-wide text-slate-200">Suggestions</div>
+              <div id="out-suggestions" class="mt-3 grid gap-2 text-sm text-slate-200"></div>
+              <div class="mt-3 text-xs text-slate-400">
+                Suggestions are heuristic-based from the log (no hidden formulas assumed).
+              </div>
+            </div>
+
+            <details class="rounded-lg border border-white/10 bg-ink-950/40 p-4">
+              <summary class="cursor-pointer select-none font-display text-sm font-semibold tracking-wide text-slate-200">
+                Parsed enemy stats
+              </summary>
+              <div id="out-enemy-stats" class="mt-3 grid gap-2 text-sm"></div>
+            </details>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script defer src="./combat.js"></script>
+  </body>
+</html>
